@@ -28,8 +28,21 @@ def bootstrap_admin() -> User:
         admins = db.query(User).filter(User.role == UserRole.ADMIN).all()
         if len(admins) > 1:
             raise RuntimeError("More than one administrator exists; stop and repair the database before deployment")
+        configured_email = settings.ADMIN_EMAIL.strip().lower()
+        existing_by_email = db.query(User).filter(User.email == configured_email).first()
+
+        if existing_by_email:
+            for other_admin in admins:
+                if other_admin.id != existing_by_email.id:
+                    other_admin.role = UserRole.DONOR
+            existing_by_email.role = UserRole.ADMIN
+            existing_by_email.hashed_password = get_password_hash(settings.ADMIN_PASSWORD)
+            existing_by_email.status = UserStatus.ACTIVE
+            db.commit()
+            db.refresh(existing_by_email)
+            return existing_by_email
+
         if admins:
-            configured_email = settings.ADMIN_EMAIL.strip().lower()
             admin = admins[0]
             admin.email = configured_email
             admin.hashed_password = get_password_hash(settings.ADMIN_PASSWORD)
