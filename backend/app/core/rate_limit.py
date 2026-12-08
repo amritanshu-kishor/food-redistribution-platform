@@ -27,6 +27,10 @@ class RateLimitMiddleware:
             return
 
         request = Request(scope, receive=receive)
+        if request.method == "OPTIONS":
+            await self.app(scope, receive, send)
+            return
+
         path = request.url.path
         rule = self._rule_for(path)
         if rule is None:
@@ -34,7 +38,11 @@ class RateLimitMiddleware:
             return
 
         limit, window = rule
-        client = request.client.host if request.client else "unknown"
+        forwarded_for = request.headers.get("x-forwarded-for")
+        if forwarded_for:
+            client = forwarded_for.split(",")[0].strip()
+        else:
+            client = request.headers.get("x-real-ip") or (request.client.host if request.client else "unknown")
         key = (client, path)
         now = monotonic()
         with self._lock:

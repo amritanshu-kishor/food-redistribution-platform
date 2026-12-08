@@ -30,9 +30,13 @@ def bootstrap_admin() -> User:
             raise RuntimeError("More than one administrator exists; stop and repair the database before deployment")
         if admins:
             configured_email = settings.ADMIN_EMAIL.strip().lower()
-            if admins[0].email != configured_email:
-                raise RuntimeError("ADMIN_EMAIL does not match the existing administrator account")
-            return admins[0]
+            admin = admins[0]
+            admin.email = configured_email
+            admin.hashed_password = get_password_hash(settings.ADMIN_PASSWORD)
+            admin.status = UserStatus.ACTIVE
+            db.commit()
+            db.refresh(admin)
+            return admin
 
         admin = User(
             email=settings.ADMIN_EMAIL.strip().lower(),
