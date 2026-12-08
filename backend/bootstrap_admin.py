@@ -34,7 +34,8 @@ def bootstrap_admin() -> User:
         if existing_by_email:
             for other_admin in admins:
                 if other_admin.id != existing_by_email.id:
-                    other_admin.role = UserRole.DONOR
+                    db.delete(other_admin)
+            db.flush()
             existing_by_email.role = UserRole.ADMIN
             existing_by_email.hashed_password = get_password_hash(settings.ADMIN_PASSWORD)
             existing_by_email.status = UserStatus.ACTIVE
